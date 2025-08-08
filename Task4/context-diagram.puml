@@ -1,0 +1,27 @@
+@startuml
+!includeurl https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+LAYOUT_WITH_LEGEND()
+
+' Пользователи
+Person(backoffice, "Back-office депозитов")
+Person(ccOp,       "Оператор внутреннего КЦ")
+Person(extOp,      "Оператор партнёрского КЦ")
+
+' Системы
+System_Ext(abs,   "АБС", "Oracle, PL/SQL")
+System(rateSrv,   "Rate Service", "Java-приложение для получения ставок")
+System(distSrv,   "Rate Distribution Service", "Spring Boot-сервис для распространения ставок")
+System(ccPlat,    "Платформа внутреннего КЦ", "Java, микросервисы")
+System_Ext(sftp,  "SFTP-сервер партнёра")
+System_Ext(extCc, "Система партнёрского КЦ", "Внешняя система")
+
+' Взаимодействия
+Rel(backoffice, abs,      "Сохраняет/меняет ставку")
+Rel(abs,        rateSrv,  "DB-notify")
+Rel(rateSrv,    distSrv,  "Event «RateChanged»", "RabbitMQ/AMQP")
+Rel(distSrv,    ccPlat,   "REST PUT /rates", "JSON")
+Rel(distSrv,    sftp,     "Выгрузка CSV-файла")
+Rel(sftp,       extCc,    "Чтение/парсинг файла")
+Rel(ccOp,       ccPlat,   "GUI")
+Rel(extOp,      extCc,    "GUI")
+@enduml

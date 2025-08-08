@@ -1,0 +1,26 @@
+@startuml
+!includeurl https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+LAYOUT_WITH_LEGEND()
+
+Container_Boundary(distSrv, "Rate Distribution Service (Spring Boot)") {
+    Container(listener, "AMQP Listener",        "Java", "Слушает событие RateChanged из RabbitMQ")
+    Container(restPush, "Internal Push Adapter", "Java", "PUT /rates во внутренний КЦ с retry")
+    Container(csvGen,   "CSV Generator",         "Java", "Генерация CSV по шаблону")
+    Container(sftpUp,   "SFTP Uploader",         "Java", "Загрузка по SFTP (SSH-ключ, atomic rename, retry)")
+    ContainerDb(auditDb, "Audit DB",             "MS SQL", "Журнал отправок (хранение 1 год)")
+}
+
+System(rateSrv,   "Rate Service", "")
+System(ccPlat,    "Внутренний КЦ", "")
+System_Ext(sftp,  "SFTP-сервер партнёра", "")
+
+Rel(rateSrv, listener,    "AMQP topic rates.v1")
+Rel(listener, restPush,   "Очередь")
+Rel(listener, csvGen,     "Очередь")
+Rel(restPush, ccPlat,     "HTTPS PUT /rates")
+Rel(csvGen,   sftpUp,     "CSV-файл")
+Rel(sftpUp,   sftp,       "SFTP")
+Rel(restPush, auditDb,    "Insert status")
+Rel(sftpUp,   auditDb,    "Insert status")
+
+@enduml
