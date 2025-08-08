@@ -1,0 +1,45 @@
+@startuml
+!include <C4/C4_Container>
+
+' --- Участники ---
+Person(client, "Клиент", "Физическое лицо, взаимодействующее через веб-сайт или интернет-банк.")
+
+' --- Интернет-банк ---
+System_Boundary(ib, "Интернет-банк (монолит)") {
+    Container(ib_ui, "IB UI", "Razor / JS", "Веб-интерфейс интернет-банка для авторизованных пользователей.")
+    Container(ib_srv, "IB Server", ".NET 4.5", "Серверная часть ИБ, обрабатывающая бизнес-логику и интеграции.")
+}
+
+' --- Веб-сайт ---
+Container(website_fe, "Website FE", "React", "Публичный фронтенд сайта для отображения линейки депозитов.")
+Container(website_be, "Website BE", "PHP (Laravel)", "Бэкенд веб-сайта, обрабатывающий заявки и интеграции.")
+
+' --- Микросервисы депозитов ---
+System_Boundary(ms_bnd, "Deposit MS") {
+    Container(ms_gateway, "Deposit Gateway", "Spring Boot", "REST-фасад с поддержкой саг для регистрации заявок и записи в АБС.")
+    Container(rate_srv, "Rate Service", "Spring Boot", "Кэш и сервис расчёта индивидуальных ставок.")
+    Container(otp_srv, "OTP Service", "Spring Boot", "Генерация и проверка одноразовых кодов с HSM/Redis.")
+}
+
+' --- Интеграционные и внешние системы ---
+Container(api_gw, "API Gateway", "Kong + RabbitMQ", "Единая точка входа и маршрутизации REST/AMQP-запросов.")
+Container(ccp, "Call-center Platform", "Java micro-services", "Платформа колл-центра для обработки лидов и спецставок.")
+ContainerDb(abs, "АБС", "Oracle + PL/SQL", "Автоматизированная банковская система, источник ставок и место открытия депозитов.")
+Container(sms_gw, "SMS-шлюз", "HTTP-SMPP", "Отправка SMS и OTP-сообщений клиентам.")
+
+' --- Взаимосвязи ---
+Rel(client, website_fe, "HTTPS", "Доступ к публичному сайту.")
+Rel(client, ib_ui, "HTTPS", "Доступ к интернет-банку.")
+Rel(website_fe, website_be, "REST", "Запросы от фронта к бэкенду сайта.")
+Rel(website_be, api_gw, "POST /leads", "Передача заявок в интеграционный слой.")
+Rel(ib_ui, ib_srv, "SOAP", "Взаимодействие UI и сервера ИБ.")
+Rel(ib_srv, api_gw, "POST /deposit-app\nGET /rates", "Регистрация заявки и запрос ставок.")
+Rel(api_gw, ms_gateway, "REST + AMQP", "Маршрутизация запросов и событий в сервис депозитов.")
+Rel(api_gw, ccp, "AMQP event", "Передача события о новом лиде в колл-центр.")
+Rel(ms_gateway, rate_srv, "gRPC", "Запрос расчёта или получения ставки.")
+Rel(rate_srv, abs, "SQL (read-only)", "Получение актуальных ставок из АБС.")
+Rel(ms_gateway, abs, "SQL (write)", "Запись информации о депозите в АБС.")
+Rel(ms_gateway, sms_gw, "REST SMS", "Отправка уведомлений клиенту.")
+Rel(otp_srv, sms_gw, "REST OTP", "Отправка и верификация одноразовых кодов.")
+
+@enduml
